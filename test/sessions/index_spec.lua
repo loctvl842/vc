@@ -53,7 +53,7 @@ describe("index", function()
 			eq(true, done) -- nothing to rescan: single call
 		end)
 		eq(1, calls)
-		write_file(store.proj .. "new.jsonl", { F.user("brand new", "2026-11-27T00:00:00.000Z", store.alive) })
+		write_file(store.proj .. "new.jsonl", { F.user("brand new", "2999-01-01T00:00:00.000Z", store.alive) })
 		local rows = load(store, cp)
 		eq("new", rows[1].id)
 	end)
