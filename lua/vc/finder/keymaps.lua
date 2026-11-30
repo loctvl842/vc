@@ -90,7 +90,8 @@ local move = {
 ---@type VC.Finder.KeyBinding[]
 local pick = {
 	{ "<CR>", "confirm" },
-	{ "<Esc>", "exit" },
+	-- Insert-mode Esc is left to Vim (it drops to normal mode); only normal-mode Esc exits.
+	{ "<Esc>", "exit", modes = { "n" } },
 	{ "<C-c>", "exit", modes = { "i", "n" } },
 	{ "<C-r>", "refresh", modes = { "i", "n" } },
 }
