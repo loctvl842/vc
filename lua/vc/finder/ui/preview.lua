@@ -103,12 +103,14 @@ end
 
 ---@param view VC.Finder.PreviewView
 ---@param title string
-local function set_title(view, title)
-	pcall(
-		vim.api.nvim_win_set_config,
-		view.win,
-		{ title = title ~= "" and (" " .. title .. " ") or "", title_pos = "center" }
-	)
+---@param id? string the session id, shown in the bottom border
+local function set_title(view, title, id)
+	pcall(vim.api.nvim_win_set_config, view.win, {
+		title = title ~= "" and (" " .. title .. " ") or "",
+		title_pos = "center",
+		footer = id and id ~= "" and (" " .. id .. " ") or "",
+		footer_pos = "right",
+	})
 end
 
 --- Paint the document's marks: byte ranges get a group, whole lines get it as a line highlight.
@@ -214,7 +216,7 @@ function M.show(view, row)
 	if not view:is_valid() or view.shown == key then return end
 	cancel(view)
 	view.shown = key
-	set_title(view, row.title)
+	set_title(view, row.title, row.id)
 	local hit = cache_get(key)
 	if hit then
 		set_content(view, hit.lines, hit.folds, hit.marks)
