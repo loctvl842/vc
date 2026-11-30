@@ -42,6 +42,80 @@ describe("command", function()
 	end)
 end)
 
+describe("environment", function()
+	it("drops tmux's variables and keeps everything else", function()
+		local env = claude.environment({
+			TMUX = "/tmp/tmux-501/default,123,0",
+			TMUX_PANE = "%3",
+			PATH = "/usr/bin",
+			HOME = "/home/me",
+		})
+		eq(nil, env.TMUX)
+		eq(nil, env.TMUX_PANE)
+		eq("/usr/bin", env.PATH)
+		eq("/home/me", env.HOME)
+	end)
+
+	it("leaves the environment it was given as it was", function()
+		local given = { TMUX = "x", PATH = "/usr/bin" }
+		claude.environment(given)
+		eq({ TMUX = "x", PATH = "/usr/bin" }, given)
+	end)
+
+	it("is the same when tmux is not in use", function()
+		eq({ PATH = "/usr/bin" }, claude.environment({ PATH = "/usr/bin" }))
+	end)
+end)
+
+describe("clipboard forwarding", function()
+	local sent, real
+	before_each(function()
+		sent, real = {}, vim.api.nvim_ui_send
+		vim.api.nvim_ui_send = function(data)
+			sent[#sent + 1] = data
+		end
+	end)
+	local function restore()
+		vim.api.nvim_ui_send = real
+	end
+
+	it("hands a copy on to the terminal, ended with a string terminator", function()
+		local forwarded = claude.forward_clipboard("\27]52;c;SGVsbG8=")
+		restore()
+		eq(true, forwarded)
+		eq({ "\27]52;c;SGVsbG8=\27\\" }, sent)
+	end)
+
+	it("keeps the target the program asked for", function()
+		claude.forward_clipboard("\27]52;p;SGVsbG8=")
+		claude.forward_clipboard("\27]52;;SGVsbG8=")
+		restore()
+		eq({ "\27]52;p;SGVsbG8=\27\\", "\27]52;;SGVsbG8=\27\\" }, sent)
+	end)
+
+	it("does not forward a query, which would make the terminal answer into Claude Code", function()
+		local forwarded = claude.forward_clipboard("\27]52;c;?")
+		restore()
+		eq(false, forwarded)
+		eq({}, sent)
+	end)
+
+	it("does not forward an empty copy", function()
+		local forwarded = claude.forward_clipboard("\27]52;c;")
+		restore()
+		eq(false, forwarded)
+		eq({}, sent)
+	end)
+
+	it("ignores any other sequence", function()
+		for _, seq in ipairs({ "\27]7;file:///tmp", "\27]0;title", "", "plain text", "\27]52;c" }) do
+			eq(false, claude.forward_clipboard(seq), seq)
+		end
+		restore()
+		eq({}, sent)
+	end)
+end)
+
 describe("loop", function()
 	it("finder -> claude -> finder, one window while Claude Code runs", function()
 		local store = F.store()
@@ -83,5 +157,30 @@ describe("loop", function()
 		eq(1, #normal_wins())
 		finder.close()
 		vim.env.PATH = old_path
+	end)
+
+	it("starts Claude Code without tmux's variables, and with the rest of the environment", function()
+		local bin = tmpdir()
+		local out = bin .. "/env.txt"
+		write_file(
+			bin .. "/claude",
+			'#!/bin/sh\necho "tmux=[$TMUX] pane=[$TMUX_PANE] keep=[$VC_KEEP]" > ' .. out .. "\nexit 0\n"
+		)
+		vim.fn.system({ "chmod", "+x", bin .. "/claude" })
+		local old_path, old_tmux, old_pane = vim.env.PATH, vim.env.TMUX, vim.env.TMUX_PANE
+		vim.env.PATH = bin .. ":" .. old_path
+		vim.env.TMUX, vim.env.TMUX_PANE, vim.env.VC_KEEP = "/tmp/tmux-501/default,1,0", "%1", "yes"
+
+		local exited
+		claude.run({ new = true }, function(code)
+			exited = code
+		end)
+		wait(function()
+			return exited ~= nil and vim.fn.filereadable(out) == 1
+		end, 5000)
+		eq("tmux=[] pane=[] keep=[yes]", vim.fn.readfile(out)[1])
+		eq(1, #vim.api.nvim_get_autocmds({ group = "VCClipboard", event = "TermRequest" }))
+
+		vim.env.PATH, vim.env.TMUX, vim.env.TMUX_PANE, vim.env.VC_KEEP = old_path, old_tmux, old_pane, nil
 	end)
 end)
