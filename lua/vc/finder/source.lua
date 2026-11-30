@@ -51,6 +51,40 @@ function M.location(row)
 	return cwd
 end
 
+--- Rows grouped by folder: the folder Neovim was started in first, then the others by path, and the sessions
+--- with no known folder last. Inside a group the newest comes first. Rows come in newest first and the sort is
+--- stable by that order, so equal times keep it.
+---@param rows VC.Row[]
+---@param here string the folder VimClaude was started in
+---@return VC.Row[]
+function M.group(rows, here)
+	local function rank(row)
+		if not row.cwd or row.cwd == "" then
+			return 3
+		end
+		return row.cwd == here and 1 or 2
+	end
+	local ordered = {}
+	for i, row in ipairs(rows) do
+		ordered[i] = { row = row, pos = i, rank = rank(row), path = (row.cwd or ""):lower() }
+	end
+	table.sort(ordered, function(a, b)
+		if a.rank ~= b.rank then
+			return a.rank < b.rank
+		end
+		if a.path ~= b.path then
+			return a.path < b.path
+		end
+		if a.row.last_ts ~= b.row.last_ts then
+			return a.row.last_ts > b.row.last_ts
+		end
+		return a.pos < b.pos
+	end)
+	return vim.tbl_map(function(o)
+		return o.row
+	end, ordered)
+end
+
 --- Items for a list of session rows (newest first), "New session" in front when `with_new`.
 --- The search text is the title, the location, the recap and the last message (the last two when the session
 --- has them), in that order. The query is matched against each of them on its own, never across them: a session

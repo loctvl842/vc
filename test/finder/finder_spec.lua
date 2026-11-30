@@ -101,14 +101,14 @@ local function press(session, role, key)
 end
 
 describe("finder", function()
-	it("opens with New session first, then sessions newest first", function()
+	it("opens with New session first, then the sessions grouped by folder", function()
 		local s = open()
 		eq({
 			"+new",
 			"Fix flaky login test",
 			"Draft Q4 roadmap outline",
-			"Add SSO login to admin panel",
 			"Old prototype",
+			"Add SSO login to admin panel",
 		}, titles(s))
 		eq(
 			"4 / 4 ",
@@ -306,6 +306,60 @@ describe("finder", function()
 		end
 		truthy(texts((source.format(item_of(r), 38)))[2]:find("· feat/…", 1, true))
 		eq(true, texts((source.format(item_of(r), 80)))[2]:find(r.branch, 1, true) ~= nil)
+	end)
+
+	describe("grouping by folder", function()
+		local function r(id, cwd, ts)
+			return { id = id, cwd = cwd, last_ts = ts, title = id }
+		end
+		local function ids(rows)
+			return vim.tbl_map(function(x)
+				return x.id
+			end, rows)
+		end
+
+		it("puts the folder VimClaude was started in first", function()
+			local rows = { r("a", "/x/alpha", 30), r("here", "/work/here", 10), r("b", "/x/beta", 20) }
+			eq({ "here", "a", "b" }, ids(source.group(rows, "/work/here")))
+		end)
+
+		it("orders the other folders by path, ignoring case", function()
+			local rows = { r("z", "/x/Zed", 1), r("a", "/x/alpha", 1), r("m", "/x/Mid", 1) }
+			eq({ "a", "m", "z" }, ids(source.group(rows, "/nowhere")))
+		end)
+
+		it("puts sessions with no known folder last", function()
+			local rows = { r("none", nil, 99), r("empty", "", 98), r("a", "/x/alpha", 1) }
+			eq({ "a", "none", "empty" }, ids(source.group(rows, "/work/here")))
+		end)
+
+		it("keeps the newest first inside a folder", function()
+			local rows = { r("old", "/x/alpha", 10), r("new", "/x/alpha", 30), r("mid", "/x/alpha", 20) }
+			eq({ "new", "mid", "old" }, ids(source.group(rows, "/work/here")))
+		end)
+
+		it("keeps the incoming order when the times are equal", function()
+			local rows = { r("first", "/x/alpha", 5), r("second", "/x/alpha", 5), r("third", "/x/alpha", 5) }
+			eq({ "first", "second", "third" }, ids(source.group(rows, "/work/here")))
+		end)
+
+		it("does not change the list it is given", function()
+			local rows = { r("b", "/x/beta", 1), r("a", "/x/alpha", 1) }
+			source.group(rows, "/work/here")
+			eq({ "b", "a" }, ids(rows))
+		end)
+
+		it("groups the rows an open finder is given", function()
+			local s = open({ cwd = "/x/proto" })
+			eq({
+				"+new",
+				"Old prototype",
+				"Fix flaky login test",
+				"Draft Q4 roadmap outline",
+				"Add SSO login to admin panel",
+			}, titles(s))
+			s:close()
+		end)
 	end)
 
 	it("shows the full location with the home folder as ~", function()
@@ -611,8 +665,9 @@ describe("finder", function()
 		s:close()
 	end)
 	describe("field terms", function()
+		-- Grouped by folder: /x/api-server, /x/notes, /x/proto, /x/web-app.
 		local ALL =
-			{ "Fix flaky login test", "Draft Q4 roadmap outline", "Add SSO login to admin panel", "Old prototype" }
+			{ "Fix flaky login test", "Draft Q4 roadmap outline", "Old prototype", "Add SSO login to admin panel" }
 
 		it("narrows by the folder, not by a message that mentions the word", function()
 			local s = open()
@@ -645,7 +700,7 @@ describe("finder", function()
 			s:close()
 		end)
 
-		it("keeps the newest first for field terms alone, and drops New session", function()
+		it("keeps the folder grouping for field terms alone, and drops New session", function()
 			local s = open()
 			type_query(s, "cwd:x")
 			eq(ALL, titles(s))

@@ -96,8 +96,8 @@ function Session:set_rows(rows)
 	if self.closed then return end
 	local sel = ui.list.selected(self.view.list)
 	self._keep_id = sel and sel.row and sel.row.id or nil
-	self.rows = rows
-	self.query.items = source.items(rows, self.query.filter.text == "")
+	self.rows = source.group(rows, self.cwd)
+	self.query.items = source.items(self.rows, self.query.filter.text == "")
 	pipeline.load(self.query, self.host, self.query.items)
 end
 
