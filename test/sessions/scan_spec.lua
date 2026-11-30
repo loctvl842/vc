@@ -25,9 +25,9 @@ describe("scan", function()
 		eq("proto", r.project)
 	end)
 
-	it("lists an empty file as untitled with the dir name as project", function()
+	it("lists an empty file as a session with the dir name as project", function()
 		local r = row(store, "empty")
-		eq("(untitled)", r.title)
+		eq("(session)", r.title)
 		eq(0, r.msg_count)
 		eq("-proj-a", r.project)
 		eq(r.mtime, r.last_ts)
@@ -126,6 +126,10 @@ describe("scan", function()
 			)
 		end)
 
+		it("keeps a message that only looks like a command because of a stray character", function()
+			eq("/a%b", scan_lines({ F.title("T"), user("hi"), user("/a%b") }).last_prompt)
+		end)
+
 		it("counts a command with arguments as the arguments", function()
 			local r =
 				scan_lines({ F.title("Titled"), user("hello"), F.command("pm-spec", "Improve the  preview", T, "/w") })
@@ -154,5 +158,95 @@ describe("scan", function()
 		eq(0, scan.parse_ts("1970-01-01T00:00:00Z"))
 		eq(1767225600, scan.parse_ts("2026-01-01T00:00:00.000Z"))
 		eq(nil, scan.parse_ts("nope"))
+	end)
+end)
+
+describe("scan title and folder", function()
+	local T = "2026-11-26T10:00:00.000Z"
+	local function parse(dir, lines)
+		return scan.parse(table.concat(lines, "\n"), { path = "/store/" .. dir .. "/s.jsonl", size = 1, mtime = 1 })
+	end
+	local function custom(t)
+		return vim.json.encode({ type = "custom-title", customTitle = t, sessionId = "s" })
+	end
+	local function last_prompt(t)
+		return vim.json.encode({ type = "last-prompt", lastPrompt = t, sessionId = "s" })
+	end
+
+	describe("title", function()
+		it("is the name the user gave the session, over everything else", function()
+			local r =
+				parse("-w", { F.user("first", T, "/w"), F.title("AI title"), custom("My name"), last_prompt("last") })
+			eq("My name", r.title)
+		end)
+
+		it("is the AI title when the user gave no name", function()
+			local r = parse("-w", { F.user("first", T, "/w"), F.title("AI title"), last_prompt("last") })
+			eq("AI title", r.title)
+		end)
+
+		it("is the last message Claude Code recorded when there is no name or AI title", function()
+			local r = parse("-w", { F.user("first", T, "/w"), last_prompt("what  next\nplease ") })
+			eq("what next please", r.title)
+		end)
+
+		it("cuts the recorded message at 120 characters", function()
+			local r = parse("-w", { F.user("first", T, "/w"), last_prompt(string.rep("x", 300)) })
+			eq(120, vim.fn.strchars(r.title))
+		end)
+
+		it("is the first message when nothing was recorded", function()
+			eq("first", parse("-w", { F.user("first", T, "/w") }).title)
+		end)
+
+		it("is (session) when there is nothing to name it by", function()
+			eq("(session)", parse("-w", {}).title)
+		end)
+
+		it("ignores an empty name or recorded message", function()
+			local r = parse("-w", { F.user("first", T, "/w"), F.title("AI title"), custom(""), last_prompt("") })
+			eq("AI title", r.title)
+		end)
+
+		it("takes the latest name when it was changed", function()
+			eq("Second", parse("-w", { F.user("first", T, "/w"), custom("First"), custom("Second") }).title)
+		end)
+	end)
+
+	describe("folder", function()
+		it("is the folder of the first message when the session never moved", function()
+			local r = parse("-work-api", { F.user("a", T, "/work/api"), F.user("b", T, "/work/api") })
+			eq("/work/api", r.cwd)
+			eq("api", r.project)
+		end)
+
+		it("is the folder Claude Code filed the session under, when it moved to another", function()
+			local lines = { F.user("a", T, "/work/api"), F.user("b", T, "/work/other"), F.user("c", T, "/work/other") }
+			local r = parse("-work-other", lines)
+			eq("/work/other", r.cwd)
+			eq("other", r.project)
+		end)
+
+		it("is found even when it is not the first folder, nor the last", function()
+			local lines = { F.user("a", T, "/one"), F.user("b", T, "/work/home"), F.user("c", T, "/three") }
+			eq("/work/home", parse("-work-home", lines).cwd)
+		end)
+
+		it("matches a folder whose name has dots, spaces and underscores", function()
+			local path = "/Users/me/my_proj.v2 x"
+			local r = parse("-Users-me-my-proj-v2-x", { F.user("a", T, "/elsewhere"), F.user("b", T, path) })
+			eq(path, r.cwd)
+		end)
+
+		it("falls back to the first folder when none matches the transcript's directory", function()
+			local lines = { F.user("a", T, "/one"), F.user("b", T, "/two") }
+			eq("/one", parse("-unrelated", lines).cwd)
+		end)
+
+		it("is nil for a session with no messages, and the project is the directory name", function()
+			local r = parse("-proj-a", {})
+			eq(nil, r.cwd)
+			eq("-proj-a", r.project)
+		end)
 	end)
 end)

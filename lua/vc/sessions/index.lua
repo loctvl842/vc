@@ -39,7 +39,10 @@ end
 local function sorted(rows)
 	local list = {}
 	for _, row in pairs(rows) do
-		row.cwd_exists = row.cwd ~= nil and vim.uv.fs_stat(row.cwd) ~= nil
+		-- No recorded folder is not a missing folder: only a known path can be gone.
+		if row.cwd then
+			row.cwd_exists = vim.uv.fs_stat(row.cwd) ~= nil
+		end
 		list[#list + 1] = row
 	end
 	table.sort(list, function(a, b)

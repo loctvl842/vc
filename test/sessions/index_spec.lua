@@ -43,6 +43,16 @@ describe("index", function()
 		eq(false, by.untitled.cwd_exists)
 	end)
 
+	it("does not call a session with no recorded folder gone", function()
+		local store = F.store()
+		local by = {}
+		for _, r in ipairs(load(store, tmpdir() .. "/idx.json")) do
+			by[r.id] = r
+		end
+		eq(nil, by.empty.cwd)
+		eq(nil, by.empty.cwd_exists)
+	end)
+
 	it("uses the cache when files are unchanged and rescans changed ones", function()
 		local store = F.store()
 		local cp = tmpdir() .. "/idx.json"

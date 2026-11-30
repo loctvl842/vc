@@ -117,6 +117,13 @@ local function recap_of(line)
 	return content ~= "" and cap(content, MAX_MESSAGE) or nil
 end
 
+--- The directory name Claude Code gives a project folder: every character outside letters and digits is a "-".
+---@param path string
+---@return string
+local function encode_dir(path)
+	return (path:gsub("[^%w]", "-"))
+end
+
 --- Project name from a folder path.
 local function project_of(cwd, dirname)
 	if cwd and cwd ~= "" then
@@ -148,7 +155,8 @@ end
 function M.parse(text, meta)
 	local id = vim.fs.basename(meta.path):gsub("%.jsonl$", "")
 	local dirname = vim.fs.basename(vim.fs.dirname(meta.path))
-	local cwd, ai_title, first_prompt, last_ts_line, recap, last_line, pr
+	local cwd, ai_title, custom_title, recorded_prompt, first_prompt, last_ts_line, recap, last_line, pr
+	local first_cwd, seen_cwd, home_cwd
 	local candidates = {} -- the last few user lines that may hold the user's last message
 	local count = 0
 
@@ -156,7 +164,17 @@ function M.parse(text, meta)
 		if line:find('"timestamp":"', 1, true) then
 			last_ts_line = line
 		end
-		if line:find('"type":"ai-title"', 1, true) then
+		if line:find('"type":"custom-title"', 1, true) then
+			local o = decode(line)
+			if o and type(o.customTitle) == "string" and o.customTitle ~= "" then
+				custom_title = o.customTitle
+			end
+		elseif line:find('"type":"last-prompt"', 1, true) then
+			local o = decode(line)
+			if o and type(o.lastPrompt) == "string" and o.lastPrompt ~= "" then
+				recorded_prompt = squash(o.lastPrompt)
+			end
+		elseif line:find('"type":"ai-title"', 1, true) then
 			local o = decode(line)
 			if o and o.type == "ai-title" and type(o.aiTitle) == "string" and o.aiTitle ~= "" then
 				ai_title = o.aiTitle
@@ -176,11 +194,18 @@ function M.parse(text, meta)
 			then
 				count = count + 1
 				last_line = line
-				if not cwd then
+				-- A session can move between folders; Claude Code files it under the folder it started in, which
+				-- is the one whose encoded name is the transcript's directory.
+				if not home_cwd then
 					local c = line:match('"cwd":"(.-[^\\])"')
-					if c then
+					if c and c ~= seen_cwd then
+						seen_cwd = c
 						local ok, v = pcall(vim.json.decode, '"' .. c .. '"')
-						cwd = ok and v or c
+						v = ok and v or c
+						first_cwd = first_cwd or v
+						if encode_dir(v) == dirname then
+							home_cwd = v
+						end
 					end
 				end
 				if is_user and not first_prompt then
@@ -201,7 +226,14 @@ function M.parse(text, meta)
 		end
 	end
 
-	local title = ai_title or first_prompt or "(untitled)"
+	cwd = home_cwd or first_cwd
+	-- Claude Code's own picker names a session without a title by the last message it recorded, and shows
+	-- one with no messages at all as "(session)".
+	local title = custom_title
+		or ai_title
+		or (recorded_prompt and vim.fn.strcharpart(recorded_prompt, 0, MAX_TITLE))
+		or first_prompt
+		or "(session)"
 
 	local last_prompt
 	for i = #candidates, 1, -1 do

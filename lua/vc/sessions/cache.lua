@@ -1,7 +1,7 @@
 -- Persistent index of session rows so reopening does not rescan the store.
 local M = {}
 
-local VERSION = 3
+local VERSION = 5
 
 ---@return string
 function M.default_path()
