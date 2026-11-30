@@ -17,6 +17,14 @@ M.FIELDS = { cwd = true, title = true, branch = true, pr = true, id = true, reca
 ---@field rest string the other words, one space apart
 ---@field prefixes { s: integer, e: integer }[] bytes of each recognised `name:`, empty values included
 
+--- A pasted session id, whole or in part: 8 or more hex digits and dashes, at least one a digit. Shorter or
+--- letter-only words stay ordinary text, so a word like "decade" never matches an id by accident.
+---@param word string
+---@return boolean
+function M.looks_like_id(word)
+	return #word >= 8 and word:match("^[%x%-]+$") ~= nil and word:match("%d") ~= nil
+end
+
 ---@param text string
 ---@return VC.Finder.FieldQuery
 function M.parse(text)
@@ -46,7 +54,12 @@ function M.parse(text)
 			i = e + 1
 		else
 			local e = (text:find("%s", s) or #text + 1) - 1
-			words[#words + 1] = text:sub(s, e)
+			local word = text:sub(s, e)
+			if M.looks_like_id(word) then
+				terms[#terms + 1] = { name = "id", value = word, quoted = false }
+			else
+				words[#words + 1] = word
+			end
 			i = e + 1
 		end
 	end
