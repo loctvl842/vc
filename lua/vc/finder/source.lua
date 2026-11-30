@@ -130,6 +130,10 @@ function M.items(rows, with_new)
 			text = text .. "  " .. row.pr
 			item.fields[#item.fields + 1] = { name = "pr", from = item.pr_at, to = #text, plain = true, only = true }
 		end
+		-- The session id is searched by `id:` only, as any part of it.
+		item.id_at = #text + 3
+		text = text .. "  " .. row.id
+		item.fields[#item.fields + 1] = { name = "id", from = item.id_at, to = #text, plain = true, only = true }
 		item.text = text
 		items[#items + 1] = item
 	end

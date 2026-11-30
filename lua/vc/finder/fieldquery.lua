@@ -5,7 +5,7 @@
 local M = {}
 
 ---@type table<string, true>
-M.FIELDS = { cwd = true, title = true, branch = true, pr = true, recap = true, msg = true }
+M.FIELDS = { cwd = true, title = true, branch = true, pr = true, id = true, recap = true, msg = true }
 
 ---@class VC.Finder.FieldTerm
 ---@field name string one of `M.FIELDS`
