@@ -16,13 +16,13 @@ lua/vc/
   code.lua                    fence language -> syntax marks from tree-sitter highlight queries
   toolline.lua                tool call line, result lines, diff from structuredPatch
   debounce.lua                trailing-edge debounce (uv timer)
-  theme.lua                   asks the terminal for its colors (OSC 10/11/4), blend helpers
+  theme.lua                   bundled monokai-pro palette, blend helpers
   animate.lua                 frame-loop tween + float window animator (copied from BeastVim)
   notify/                     copy of the BeastVim notify cards: vim.notify -> WARN/ERROR cards top right, INFO -> toast
     init.lua config.lua       setup (replaces vim.notify, VimResized relayout), read-only config (width() clamps to the terminal)
     record.lua state.lua      one message (wrapped rows, 10-row cap), stack state
     stack.lua ui.lua          queue, stagger, eviction at the screen bottom, reflow; float, fade-in, slide-out
-    highlights.lua            VCNotify* (cards) and VCToast* (toasts) groups from the terminal palette
+    highlights.lua            VCNotify* (cards) and VCToast* (toasts) groups from the bundled palette
   toast/                      copy of the BeastVim toast: INFO as one dim line, bottom right (no progress)
     init.lua config.lua       setup (VimResized relayout), toast(message, level?, opts?), config
     record.lua state.lua      one-line message, count badge, merge key; stack state
@@ -40,7 +40,7 @@ lua/vc/
     wrap.lua                  word wrap to byte spans (search matches map back onto rows)
     render.lua                matched -> list, footer, debounced preview
     keymaps.lua autocmds.lua  keys per pane; cursor hiding, resize, focus guard
-    layout.lua highlights.lua config.lua   full-screen geometry, terminal-palette groups
+    layout.lua highlights.lua config.lua   full-screen geometry, bundled-palette groups
     query.lua filter.lua host.lua          state holders (filter: typed text, field terms, remainder), pipeline-to-UI contract
     fieldquery.lua            pure: typed text -> field:value terms + rest + prefix spans (cwd title branch pr recap msg)
     pipeline/match.lua        load items once, rescore per keystroke
@@ -53,7 +53,7 @@ scripts/bench-preview.lua     preview render time, first screen and longest step
 ```
 
 ## Setup Flow
-1. `vc.start` sets UI options (no statusline/tabline/cmdline, no intro) then waits up to 250 ms for the terminal's colors (`theme.refresh`). Answered: `termguicolors` on, tints blended from them, `g:terminal_color_N` set. Not answered: `termguicolors` off, palette indexes.
+1. `vc.start` sets UI options (no statusline/tabline/cmdline, no intro) then paints from the bundled palette (`theme.activate` : `termguicolors` on, `g:terminal_color_N` set). No terminal query, so tmux and WezTerm look the same.
 2. `notify.setup` (replaces `vim.notify`, sets up `toast`) and `messages.setup` (ui2 on, `msg_show` -> cards), so no message ever shows the hit-enter prompt.
 3. `show_finder`: reset to one empty window, `finder.open`, `index.load` (cache rows first, then rescan).
 4. Enter -> `open_item` -> `claude.run`; `on_exit` -> `show_finder` again (any exit code).

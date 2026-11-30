@@ -10,31 +10,9 @@ local NONE = "NONE"
 -- ANSI slots by role.
 local RED, GREEN, YELLOW, BLUE, MAGENTA, CYAN = 1, 2, 3, 4, 5, 6
 
---- Highlight attributes per role, in RGB when the terminal's colors are known, else palette indexes.
+--- Highlight attributes per role, blended from the bundled palette.
 local function colors()
 	local p = theme.palette
-	if not p then
-		local light = vim.o.background == "light"
-		return {
-			surface = { ctermfg = NONE, ctermbg = NONE },
-			text = { ctermfg = light and 0 or 15 },
-			dim = { ctermfg = 8 },
-			border = { ctermfg = 8, ctermbg = NONE },
-			accent = { ctermfg = YELLOW },
-			cyan = { ctermfg = CYAN },
-			green = { ctermfg = GREEN },
-			red = { ctermfg = RED },
-			blue = { ctermfg = BLUE },
-			magenta = { ctermfg = MAGENTA },
-			code = { ctermfg = BLUE },
-			match = { ctermfg = YELLOW, bold = true },
-			select = { ctermbg = light and 7 or 0 },
-			add = { ctermfg = GREEN },
-			add_sign = { ctermfg = GREEN, bold = true },
-			delete = { ctermfg = RED },
-			delete_sign = { ctermfg = RED, bold = true },
-		}
-	end
 	local function slot(i)
 		return { fg = theme.hex(p[i]) }
 	end
@@ -50,7 +28,7 @@ local function colors()
 		blue = slot(BLUE),
 		magenta = slot(MAGENTA),
 		-- Inline code is the one color Claude Code does not take from the terminal's palette.
-		code = { fg = vim.o.background == "light" and "#5769f7" or "#b1b9f9" },
+		code = { fg = "#b1b9f9" },
 		match = { fg = theme.hex(p[YELLOW]), bg = theme.mix(p.bg, p.fg, 0.2), bold = true },
 		select = { bg = theme.mix(p.bg, p.fg, 0.08) },
 		-- Diff tints: a faint band for the line, a stronger number and sign on the same band.
@@ -61,7 +39,7 @@ local function colors()
 	}
 end
 
---- Define every group. Not `default`: this runs again when the terminal's theme changes.
+--- Define every group. Not `default`, so it can run again.
 function M.apply()
 	theme.activate()
 	local c = colors()
@@ -131,14 +109,6 @@ end
 
 function M.setup()
 	M.apply()
-	-- Neovim updates 'background' when the terminal flips light/dark; focus covers terminals that cannot
-	-- say so. Only highlights change, so the query, selection and scroll of an open finder stay as they are.
-	local group = vim.api.nvim_create_augroup("VCFinderHighlights", { clear = true })
-	local function refresh()
-		theme.refresh(M.apply)
-	end
-	vim.api.nvim_create_autocmd("OptionSet", { group = group, pattern = "background", callback = refresh })
-	vim.api.nvim_create_autocmd("FocusGained", { group = group, callback = refresh })
 end
 
 return M

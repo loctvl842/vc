@@ -4,7 +4,6 @@
 local claude = require("vc.claude")
 local finder = require("vc.finder")
 local index = require("vc.sessions.index")
-local theme = require("vc.theme")
 
 local M = {}
 
@@ -85,20 +84,13 @@ local function set_ui_options()
 	vim.o.showmode = false
 	vim.o.shortmess = vim.o.shortmess .. "I"
 	vim.o.swapfile = false
-	-- Palette colors until the terminal's real colors are known (`vc.theme`), so its theme paints everything.
-	vim.o.termguicolors = false
 end
 
 ---@param o? { index?: { root?: string, cache_path?: string } }
 function M.start(o)
 	opts = o or {}
 	set_ui_options()
-	-- Learn the terminal's colors before the first paint; a terminal that does not answer costs one timeout.
-	theme.refresh()
-	vim.wait(250, function()
-		return not theme.pending
-	end, 5)
-	-- Messages show as cards from here on; the palette is known by now, so the cards use the terminal's colors.
+	-- Messages show as cards from here on
 	require("vc.notify").setup()
 	require("vc.messages").setup()
 	M.show_finder()

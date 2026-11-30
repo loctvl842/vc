@@ -18,8 +18,8 @@
 
 ## theme
 **Path:** `lua/vc/theme.lua`
-- `refresh(on_done?)` queries OSC 10/11/4 (200 ms timeout), `palette` (nil if unanswered), `activate()`, `parse(seq)`, `mix(a, b, t)`, `hex(rgb)`
-- Re-run from `finder.highlights` on `OptionSet background` and `FocusGained`
+- `palette`: the bundled monokai-pro theme (fg, bg, 16 ANSI slots matching the WezTerm config); the terminal is never queried
+- `activate()` (termguicolors on, `g:terminal_color_N`), `mix(a, b, t)`, `hex(rgb)`
 
 ## notify
 **Path:** `lua/vc/notify/`, `lua/vc/animate.lua`
@@ -63,4 +63,4 @@
 - `ui.input.mark_fields(view)` colours recognised prefixes (`VCFinderField`) on every text change
 - `wrap.lines(text, width) -> {s, e}[]` byte spans; `source.location(row)`, `source.relative_time`
 - `ui.input`, `ui.list` (items span several rows; height depends on the cursor), `ui.preview` (`show(row)`, `note`, marks as extmarks, foldexpr/foldtext, hanging indent via breakindent)
-- Deps: `vc.transcript`, `vc.debounce`; `VCFinder*` groups use the terminal palette (cterm 0-15, `NONE` bg); `highlights.setup()` re-tints the selected row on `OptionSet background`
+- Deps: `vc.transcript`, `vc.debounce`; `VCFinder*` groups are blended from `theme.palette` (`NONE` bg, so the terminal paints the page)
